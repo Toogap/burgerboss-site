@@ -1,0 +1,14 @@
+/* Sidebar in BurgerBoss red, to match the home page. Loads after style.css and overrides only colors. */
+#menu-panel.sb{
+  background:radial-gradient(120% 55% at 50% -8%,#F2545B 0%,#D7182F 32%,#A10C24 60%,#5E0614 100%);
+  box-shadow:inset 0 1px 0 #ffffff47,inset 0 0 0 1px #ffffff0a,0 24px 60px #5e061440,0 6px 18px #5e061430}
+.sb .sb-logo{box-shadow:inset 0 1px 0 #ffffff66,0 4px 12px #4a0410}
+#menu-panel.sb .sb-rail-primary{background:linear-gradient(180deg,#E8343F,#B30D26);box-shadow:inset 0 1px 0 #ffffff66,0 6px 14px #b30d2655}
+#menu-panel.sb .sb-rail-primary:hover{background:linear-gradient(180deg,#F04450,#C2102B)}
+#menu-panel.sb .sb-item.current{color:#5E0614!important}
+#menu-panel.sb .sb-hit:hover,#menu-panel.sb .sb-hit:focus-visible{color:#5E0614}
+.sb .sb-ring::before{background:#7E0A1E}
+.sb .sb-avatar::after{border-color:#6A0818}
+body.sb-collapsed #menu-panel.sb .sb-badge{border-color:#9A0C23}
+.sb-scrim,body.sb-tucked .sb-scrim{background:#3a040e66}
+#sb-today .sb-count{min-width:0;padding:3px 8px;font-variant-numeric:tabular-nums;color:#fff;background:#ffffff1f}

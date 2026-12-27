@@ -1,0 +1,197 @@
+/* Originkit pieces (ui/originkit.js): Rolling Counter, Wake Slider as a meter, Holo Flip Badge.
+   Colours come from these variables, so each page sets its own. The badge is drawn in design units (--u, set by the
+   script from the room it has), so the whole card scales as one. */
+:root{--ok-ink:#1d1d1f;--ok-muted:#66666d;--ok-off:#e4e4e7;--ok-good:#1d7a4a;--ok-warn:#b07a00;--ok-bad:#b3261e;
+  --okb-card:#ffffff;--okb-wire:#9a9da0;--okb-art:radial-gradient(ellipse 80% 70% at 50% 40%,#e8334f 0%,#b30d2b 55%,#5c0716 100%);
+  --okb-holo-pink:#efc6e9;--okb-holo-blue:#c6ddf6;--okb-holo-mint:#cff1e3;--okb-holo-yellow:#f1eec0;--okb-holo-tint:#f4c4cf}
+.ok-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Rolling Counter: each column is a window onto a 0–9 strip */
+.ok-roll{display:inline-flex;align-items:flex-start;white-space:nowrap;font-variant-numeric:tabular-nums;position:relative}
+/* The digits take the type of the element they roll in, even under a host rule such as ".metric span" */
+.ok-roll .ok-roll-fix,.ok-roll .ok-roll-col,.ok-roll .ok-roll-strip,.ok-roll .ok-roll-strip>span{font-size:inherit;font-family:inherit;font-weight:inherit;color:inherit;letter-spacing:inherit;text-transform:none}
+.ok-roll-fix,.ok-roll-col{display:inline-block;height:1.25em;line-height:1.25em}
+.ok-roll-col{overflow:hidden;width:1ch;transition:width .28s cubic-bezier(.3,.7,.3,1),opacity .2s ease;
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 10%,#000 90%,transparent)}
+.ok-roll-col:not(.on){width:0;opacity:0}
+.ok-roll-strip{display:flex;flex-direction:column;will-change:transform}
+.ok-roll-strip>span{display:block;height:1.25em;text-align:center}
+
+/* Wake meter: thin bars, solid up to the value */
+.ok-wake{display:flex;align-items:center;justify-content:space-between;gap:2px;width:100%;max-width:280px;height:calc(var(--ok-bar-h,10px) * 2.2)}
+.ok-wake>i{flex:0 0 var(--ok-bar-w,3px);height:var(--ok-bar-h,10px);border-radius:2px;background:var(--ok-off);transform-origin:50% 50%;transition:background-color .12s}
+.ok-wake>i.on{background:var(--ok-ink)}
+.ok-wake.ok-good>i.on{background:var(--ok-good)}.ok-wake.ok-warn>i.on{background:var(--ok-warn)}.ok-wake.ok-bad>i.on{background:var(--ok-bad)}
+
+/* Holo Flip Badge */
+.okb{position:relative;overflow:hidden;isolation:isolate;user-select:none;-webkit-user-select:none;touch-action:manipulation;--u:1px;outline:none}
+.okb:focus-visible{box-shadow:inset 0 0 0 2px var(--ok-ink)}
+.okb-wire{position:absolute;left:0;top:0;pointer-events:none}
+.okb-wire path{stroke:var(--okb-wire);stroke-width:1.6;stroke-linecap:round}
+.okb-wire circle{fill:var(--okb-wire)}
+.okb-swing{position:absolute;width:0;height:0;transform-origin:0 0}
+.okb-string{position:absolute;left:-1px;top:0;width:2px;background:var(--okb-wire)}
+.okb-holder{position:absolute}
+.okb-card{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:50% 50%}
+.okb-face{position:absolute;inset:0;border-radius:calc(var(--u) * 14);overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  box-shadow:0 0 0 1px rgba(0,0,0,.08),0 calc(var(--u) * 12) calc(var(--u) * 30) rgba(0,0,0,.14),inset 0 0 0 2px rgba(255,255,255,.28);color:var(--ok-ink);font-size:calc(var(--u) * 10);line-height:1.15}
+.okb-face>*{position:absolute;margin:0;white-space:nowrap}
+.okb-front{background:var(--okb-card)}
+.okb-back{transform:rotateY(180deg);background:var(--okb-holo-mint)}
+.okb-keyline{inset:calc(var(--u) * 6);border-radius:calc(var(--u) * 8);box-shadow:inset 0 0 0 2px rgba(0,0,0,.06);pointer-events:none}
+.okb-name{left:calc(var(--u) * 16);top:calc(var(--u) * 17);font-size:calc(var(--u) * 15);font-weight:700;letter-spacing:-.01em}
+.okb-pips{right:calc(var(--u) * 16);top:calc(var(--u) * 19);display:flex;gap:calc(var(--u) * 2)}
+.okb-pips svg{display:block;width:calc(var(--u) * 9);height:calc(var(--u) * 9)}
+.okb-pips .p2{fill:var(--ok-ink)}.okb-pips .p1{fill:var(--ok-ink);fill-opacity:.4}.okb-pips .p0{fill:rgba(0,0,0,.12)}
+.okb-art{left:calc(var(--u) * 14);top:calc(var(--u) * 40);width:calc(var(--u) * 232);height:calc(var(--u) * 174);border-radius:calc(var(--u) * 8);overflow:hidden;background:var(--okb-art);box-shadow:inset 0 0 0 2px rgba(0,0,0,.075)}
+.okb-art img{position:absolute;inset:0;margin:auto;width:70%;height:70%;object-fit:contain;filter:drop-shadow(0 calc(var(--u) * 6) calc(var(--u) * 8) rgba(0,0,0,.35))}
+.okb-art img.full{inset:0;margin:0;width:100%;height:100%;object-fit:cover;filter:none}
+.okb-art-cap{position:absolute;left:calc(var(--u) * 10);bottom:calc(var(--u) * 8);font-size:calc(var(--u) * 7);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#fff;opacity:.85}
+.okb-type{left:calc(var(--u) * 14);top:calc(var(--u) * 222);width:calc(var(--u) * 232);height:calc(var(--u) * 22);border-radius:calc(var(--u) * 6);background:rgba(0,0,0,.05);display:flex;align-items:center;justify-content:space-between;padding:0 calc(var(--u) * 8);box-sizing:border-box;font-size:calc(var(--u) * 7.5);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.okb-glyph{width:calc(var(--u) * 10);height:calc(var(--u) * 10);display:block}
+.okb-glyph path{stroke:var(--ok-ink);stroke-width:1.6;stroke-linejoin:round}.okb-glyph .solid{fill:var(--ok-ink);stroke:none}
+.okb-stat{left:calc(var(--u) * 16);right:calc(var(--u) * 16);height:calc(var(--u) * 10);display:flex;align-items:center}
+.okb-stat-l{width:calc(var(--u) * 50);font-size:calc(var(--u) * 7);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ok-muted)}
+.okb-bar{width:calc(var(--u) * 150);height:max(2px,calc(var(--u) * 4));border-radius:999px;background:rgba(0,0,0,.08);overflow:hidden}
+.okb-bar i{display:block;height:100%;border-radius:999px;background:var(--ok-ink);transform-origin:0 50%}
+.okb-stat-v{margin-left:auto;font-size:calc(var(--u) * 8.5);font-weight:700;font-variant-numeric:tabular-nums}
+.okb-rule{left:calc(var(--u) * 16);right:calc(var(--u) * 16);top:calc(var(--u) * 326);height:2px;background:rgba(0,0,0,.05)}
+.okb-num{left:calc(var(--u) * 16);top:calc(var(--u) * 337);font-size:calc(var(--u) * 7);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.okb-note{right:calc(var(--u) * 16);top:calc(var(--u) * 337);font-size:calc(var(--u) * 7);color:var(--ok-muted)}
+.okb-sheen,.okb-holo{inset:0;background:linear-gradient(125deg,var(--okb-holo-pink) 0%,var(--okb-holo-blue) 18%,var(--okb-holo-mint) 34%,#fff 48%,var(--okb-holo-yellow) 60%,var(--okb-holo-tint) 78%,var(--okb-holo-pink) 100%);background-size:250% 250%}
+.okb-sheen{mix-blend-mode:multiply;opacity:0;pointer-events:none}
+.okb-holo{background-position:50% 50%}
+.okb-glare{inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.8) 50%,rgba(255,255,255,0) 62%);background-size:250% 250%;opacity:0;pointer-events:none}
+.okb-wash{inset:0;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06))}
+.okb-lattice{inset:calc(var(--u) * 6);border-radius:calc(var(--u) * 8);overflow:hidden}
+.okb-lattice svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.okb-lattice path{stroke:rgba(0,0,0,.07);stroke-width:1}
+.okb-set,.okb-edition{top:calc(var(--u) * 18);font-size:calc(var(--u) * 7);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.okb-set{left:calc(var(--u) * 16)}.okb-edition{right:calc(var(--u) * 16);color:var(--ok-muted)}
+.okb-emblem{left:calc(var(--u) * 76);top:calc(var(--u) * 52);width:calc(var(--u) * 108);height:calc(var(--u) * 108)}
+.okb-rings{position:absolute;inset:0;width:100%;height:100%}
+.okb-rings circle{stroke:var(--ok-ink);stroke-width:.7;opacity:.45}.okb-rings line{stroke:var(--ok-ink);stroke-width:.6;opacity:.4}
+.okb-emblem img{position:absolute;inset:0;margin:auto;width:62%;height:62%;object-fit:contain}
+.okb-rarity{left:50%;top:calc(var(--u) * 176);transform:translateX(-50%);padding:calc(var(--u) * 5) calc(var(--u) * 10);border-radius:999px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.11);background:rgba(255,255,255,.4);font-size:calc(var(--u) * 7.5);font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.okb-flavour{left:calc(var(--u) * 26);top:calc(var(--u) * 212);width:calc(var(--u) * 208);white-space:normal;text-align:center;font-style:italic;font-size:calc(var(--u) * 10.5);line-height:1.45}
+.okb-rule-back{top:calc(var(--u) * 306)}
+.okb-bignum{left:calc(var(--u) * 16);top:calc(var(--u) * 316);font-size:calc(var(--u) * 17);font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.okb-numlabel{left:calc(var(--u) * 16);top:calc(var(--u) * 340);font-size:calc(var(--u) * 6.5);font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ok-muted)}
+.okb-clip{position:absolute;left:calc(50% - var(--u) * 9);top:calc(var(--u) * -9);width:calc(var(--u) * 18);height:calc(var(--u) * 14);border-radius:calc(var(--u) * 9) calc(var(--u) * 9) calc(var(--u) * 3) calc(var(--u) * 3);
+  background:linear-gradient(180deg,#d9dcdf 0%,#9ea3a8 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.7);transform:translateZ(.5px);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.okb-clip-back{transform:rotateY(180deg) translateZ(.5px)}
+.okb-clip i{position:absolute;left:50%;top:calc(var(--u) * 4);width:calc(var(--u) * 5);height:calc(var(--u) * 5);margin-left:calc(var(--u) * -2.5);border-radius:50%;background:#7c8186}
+.okb-art-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.okb-emblem>.okb-rings{opacity:.85}
+.okb-rings .okb-diamond{stroke:var(--ok-ink);stroke-width:1.2;stroke-linejoin:round;opacity:1}
+.okb-rings .okb-diamond.inner{stroke-width:.6;opacity:.5}
+.okb-rings .okb-star{fill:var(--ok-ink)}
+
+/* Glow Number Echo: outline copies settle onto a number lit by a pointer-following gradient */
+.okg{position:relative;display:inline-block;isolation:isolate;white-space:nowrap;font-variant-numeric:lining-nums tabular-nums}
+.okg>.okg-sizer{visibility:hidden}
+.okg>.okg-copy,.okg>.okg-main{position:absolute;inset:0;opacity:0;will-change:transform}
+.okg .okg-copy>span,.okg .okg-main>span{position:absolute;inset:0;display:block;text-align:center;white-space:nowrap;font:inherit;letter-spacing:inherit}
+.okg .okg-outline{color:color-mix(in srgb,var(--okg-color) 3%,transparent);-webkit-text-fill-color:color-mix(in srgb,var(--okg-color) 3%,transparent);
+  -webkit-text-stroke:max(1px,.006em) color-mix(in srgb,var(--okg-color) 45%,transparent);text-shadow:0 0 .05em color-mix(in srgb,var(--okg-color) 40%,transparent)}
+.okg .okg-back{color:var(--okg-color);filter:blur(.09em);opacity:0}
+.okg .okg-halo,.okg .okg-fill{background-image:radial-gradient(circle at var(--okg-mx,35%) var(--okg-my,40%),var(--okg-color) 0%,color-mix(in srgb,var(--okg-color) 95%,transparent) 18%,color-mix(in srgb,var(--okg-color) 80%,transparent) 45%,color-mix(in srgb,var(--okg-color) 64%,transparent) 85%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.okg .okg-halo{filter:blur(.05em);opacity:.65}
+
+/* Gold Confetti Burst: one pass over the page; clicks go through */
+.okc{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483000}
+
+/* Hairline Loader: the sheet covers the first paint, then parts along the rule. Clicks go through it, and if the page
+   never reports in, it fades away by itself after 9 s. */
+.okl{position:fixed;inset:0;z-index:2147483600;pointer-events:none;overflow:hidden;container-type:size;background:var(--okl-bg,#d21033);color:var(--okl-ink,#fff);
+  animation:okl-safety .4s ease 9s forwards}
+@keyframes okl-safety{to{opacity:0;visibility:hidden}}
+.okl.okl-live{background:transparent}
+.okl-half{position:absolute;left:0;right:0;background:var(--okl-bg,#d21033)}
+.okl-top{top:0;height:calc(50% + 1px)}.okl-bottom{top:50%;bottom:0}
+.okl-scale{position:absolute;inset:0;opacity:0}
+.okl-line{position:absolute;left:6cqw;right:6cqw;top:50%;height:1px;background:currentColor}
+.okl-track{opacity:.18}.okl-rule{transform-origin:0 50%;transform:scaleX(0)}
+.okl-tick{position:absolute;top:calc(50% + .9cqh);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;opacity:.25;
+  font:500 max(10px,1.3cqh)/1 var(--okl-font,ui-monospace,monospace);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+.okl-tick i{width:1px;height:.9cqh;background:currentColor}.okl-tick.major i{height:1.8cqh}
+.okl-tick span{margin-top:.9cqh}
+.okl-count{position:absolute;left:6cqw;bottom:calc(50% + 1.8cqh);display:flex;align-items:flex-start;white-space:nowrap;
+  font:700 14cqh/1 var(--okl-font,ui-monospace,monospace);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.okl-pct{font-size:.3em;margin:.2em 0 0 .08em}
+.okl.okl-gone{opacity:0;transition:opacity .35s ease}
+@media (prefers-reduced-motion:reduce){.okl{animation-delay:3s}}
+.ok-roll .ok-roll-sep:not(.on){display:none}
+
+/* Plinth Tally: the canvas fills the box it is given; the text stays for screen readers (and shows if WebGL2 is missing). */
+.ok-tally{position:relative;display:block;overflow:hidden}
+.ok-tally>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ok-tally-text{display:grid;place-items:center;height:100%;font-weight:900;font-size:2.4em;letter-spacing:-.03em}
+
+/* Charcoal Shuttle: the block sits behind the group's own buttons and takes over the chosen tab's fill. Here it is the
+   component's solid cover in BurgerBoss red (the app's chosen-tab colour), with the glass layers over it: a sheen across the
+   top, a darker foot, a bright rim and the faint dot grid showing through. */
+.ok-shuttle{position:relative;isolation:isolate}
+.ok-shuttle>button{position:relative;z-index:1}
+.tabs.ok-shuttle>button.active,.tabs.ok-shuttle>button[aria-selected="true"]{background:transparent!important;border-color:transparent!important;color:var(--ok-shuttle-ink,#fff)!important}
+.ok-shuttle-block{position:absolute;left:0;top:0;z-index:0;width:0;height:0;border-radius:10px 10px 0 0;opacity:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,#ffffff47 0%,#ffffff00 50%),
+    linear-gradient(180deg,#0000 55%,#0000002e 100%),
+    radial-gradient(circle,#ffffff2e 0 .6px,transparent .9px) 0 0/5px 5px,
+    var(--ok-shuttle-fill,#D21033);
+  box-shadow:inset 0 1px 0 #ffffff80,inset 0 0 0 1px #ffffff1f,0 2px 8px #d2103340}
+.ok-shuttle-block.on{opacity:1}
+.ok-shuttle-block.glide{transition:transform .24s cubic-bezier(.35,.8,.5,1),width .24s cubic-bezier(.35,.8,.5,1),height .24s cubic-bezier(.35,.8,.5,1)}
+@media (prefers-reduced-motion:reduce){.ok-shuttle-block.glide{transition:none}}
+body.reduced .ok-shuttle-block{transition:none!important}
+
+/* Blendex band of three figures (Plinth Tally) */
+.bx-band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.bx-band-cell{display:grid;gap:6px;background:#0b0b0d;color:#f4f4f5;border-radius:14px;padding:12px 12px 14px;min-width:0}
+.bx-band-cell .ok-tally{height:132px;font-family:'Arial Black','Segoe UI Black',Impact,sans-serif}
+.bx-band-cell strong{color:#f4f4f5;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.bx-band-cell span{font-size:12px;color:#a1a1aa;line-height:1.35}
+@media(max-width:640px){.bx-band{grid-template-columns:minmax(0,1fr)}.bx-band-cell .ok-tally{height:110px}}
+
+/* Dock: icons magnify toward the pointer (set from script); one label pill slides above the bar. */
+.ok-dock{position:relative}
+.ok-dock svg{transform-origin:50% 100%;transition:transform .14s cubic-bezier(.3,.7,.4,1)}
+.ok-dock-tip{position:absolute;left:0;bottom:calc(100% + 10px);height:28px;display:flex;align-items:center;justify-content:center;border-radius:14px;
+  background:var(--ok-dock-tip,#1d1d1f);color:var(--ok-dock-ink,#fff);font:600 12px/1 var(--mono,ui-monospace,monospace);letter-spacing:-.005em;white-space:nowrap;
+  opacity:0;pointer-events:none;box-shadow:0 6px 18px #0000002e;transition:opacity .15s ease}
+.ok-dock-tip.on{opacity:1}
+.ok-dock-tip.glide{transition:transform .22s cubic-bezier(.3,.7,.3,1),width .22s cubic-bezier(.3,.7,.3,1),opacity .15s ease}
+@media (prefers-reduced-motion:reduce){.ok-dock svg{transition:none}.ok-dock-tip.glide{transition:opacity .15s ease}}
+
+/* Licorice Glide: one black tag under the toolbar, a window onto every label laid end to end. */
+.ok-glide{position:relative;z-index:6}
+.ok-glide-tag{position:absolute;left:0;top:100%;z-index:30;height:32px;overflow:hidden;border-radius:9px;background:#0b0b0d;color:#fff;
+  box-shadow:0 8px 24px #00000038;opacity:0;pointer-events:none;transition:opacity .4s cubic-bezier(.11,.83,.4,1)}
+.ok-glide-tag.on{opacity:1;transition-duration:.38s}
+.ok-glide-tag.glide{transition:transform .5s cubic-bezier(.11,.83,.4,1),width .5s cubic-bezier(.11,.83,.4,1),opacity .38s cubic-bezier(.11,.83,.4,1)}
+.ok-glide-strip{display:flex;height:100%;white-space:nowrap}
+.ok-glide-tag.glide .ok-glide-strip{transition:transform .5s cubic-bezier(.11,.83,.4,1)}
+.ok-glide-strip>span{flex:none;display:flex;align-items:center;padding:0 11px;font:500 12.5px/1 'Segoe UI',system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){.ok-glide-tag.glide,.ok-glide-tag.glide .ok-glide-strip{transition:opacity .15s linear}}
+
+/* Status Dot Picker: closed, only the current status shows, as a small dot; open, it is the first of a pill of buttons. */
+.ok-sdp{position:relative;display:inline-flex;vertical-align:middle}
+.ok-sdp-pill{display:inline-flex;align-items:center;gap:0;padding:2px;border-radius:999px;background:transparent;border:1px solid transparent;
+  transition:background .3s,border-color .3s,gap .44s cubic-bezier(.3,.7,.3,1),padding .44s cubic-bezier(.3,.7,.3,1)}
+.ok-sdp-btn{--d:14px;width:var(--d);height:var(--d);min-height:0;padding:0;border:0!important;border-radius:50%;display:grid;place-items:center;cursor:pointer;overflow:hidden;
+  background:radial-gradient(120% 100% at 50% 6%,color-mix(in srgb,var(--sdp) 74%,#fff) 0%,var(--sdp) 55%,color-mix(in srgb,var(--sdp) 88%,#000) 100%)!important;
+  box-shadow:inset 0 1px 0 #ffffff59,inset 0 -2px 5px #00000024;
+  transition:width .44s cubic-bezier(.3,.7,.3,1),height .44s cubic-bezier(.3,.7,.3,1),opacity .3s,filter .3s,transform .15s}
+.ok-sdp-btn:not(.cur){width:0;opacity:0;filter:blur(6px);transform:scale(.6)}
+.ok-sdp-btn svg{width:58%;height:58%;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .25s}
+.ok-sdp:hover .ok-sdp-pill,.ok-sdp.open .ok-sdp-pill,.ok-sdp:focus-within .ok-sdp-pill{gap:6px;padding:4px;background:#1c1c1eeb;border-color:#2e2e32}
+.ok-sdp:hover .ok-sdp-btn,.ok-sdp.open .ok-sdp-btn,.ok-sdp:focus-within .ok-sdp-btn{--d:30px;width:30px;opacity:1;filter:none;transform:none;transition-delay:calc(var(--i) * 40ms)}
+.ok-sdp:hover .ok-sdp-btn svg,.ok-sdp.open .ok-sdp-btn svg,.ok-sdp:focus-within .ok-sdp-btn svg{opacity:1}
+.ok-sdp-btn:hover{transform:scale(1.04)!important;filter:brightness(1.08)!important}
+.ok-sdp-tip{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;padding:6px 11px;border-radius:999px;background:#232326;color:#f4f4f4;border:1px solid #2e2e32;
+  font:600 12px/1 'Segoe UI',system-ui,sans-serif;white-space:nowrap;opacity:0;pointer-events:none;filter:blur(3px);transition:opacity .24s,filter .24s,transform .28s cubic-bezier(.3,.7,.3,1)}
+.ok-sdp-tip.on{opacity:1;filter:none}
+.ok-sdp:not(:hover):not(.open):not(:focus-within) .ok-sdp-tip{opacity:0}
+@media (prefers-reduced-motion:reduce){.ok-sdp-pill,.ok-sdp-btn,.ok-sdp-tip{transition:none}}

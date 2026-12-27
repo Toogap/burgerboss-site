@@ -1,0 +1,9 @@
+/* Dark mode (the moon button on the sidebar's rail). The page is drawn light, so dark mode flips its lightness and
+   keeps its hues; pictures, icons and video are flipped back so they look as they should. The red sidebar stays. */
+html.bb-dark,html.bb-dark body{background:#121212!important;color-scheme:dark}
+html.bb-dark #app,html.bb-dark #modal,html.bb-dark #bh-links,html.bb-dark #toast,html.bb-dark #drawer,html.bb-dark #save-state{filter:invert(.92) hue-rotate(180deg)}
+html.bb-dark #app img,html.bb-dark #app video,html.bb-dark #app canvas,html.bb-dark #app iframe,html.bb-dark #app picture,
+html.bb-dark #modal img,html.bb-dark #modal canvas,html.bb-dark #bh-links img,html.bb-dark #drawer img,
+html.bb-dark #app [style*="background-image"]{filter:invert(1.087) hue-rotate(180deg)}
+html.bb-dark #app .bh-logo{filter:invert(1.087) hue-rotate(180deg) brightness(1.05)}
+html.bb-dark body>header{background:#121212!important;box-shadow:none!important;border-color:#2a2a2a!important}

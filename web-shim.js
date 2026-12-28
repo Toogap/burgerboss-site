@@ -222,7 +222,7 @@ window.claude = {
 };
 
 // ---------- Settings > Cloud sync ----------
-const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
+const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?name=BurgerBoss%20web&description=Cloud%20sync%20for%20the%20BurgerBoss%20web%20app&target_name=Toogap&expires_in=365&contents=write';
 const H = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 async function check(t) {
   const r = await nativeFetch(API, { cache: 'no-store', headers: { Authorization: `Bearer ${t}`, Accept: 'application/vnd.github+json' } }).catch(() => null);
@@ -243,7 +243,7 @@ function panel() {
        <div class="row"><button type="button" data-wc="sync">Sync now</button><button type="button" data-wc="off">Disconnect this device</button></div><p class="subtle" data-wc-msg role="status"></p>`
     : `<h2>Cloud sync</h2><p class="subtle">Right now saves stay in this browser. Connect GitHub once on each device to keep the same save everywhere and to load projections, allocated hours, the weekly Blendex and QxQ.</p>
        <ol class="subtle" style="margin:6px 0 10px 18px;padding:0;line-height:1.6">
-         <li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Make a GitHub token</a>: name it BurgerBoss, Repository access: <b>Only select repositories</b> → <b>${OWNER}/${REPO}</b>, Permissions: <b>Contents → Read and write</b>, then Generate.</li>
+         <li><a href="${TOKEN_URL}" target="_blank" rel="noopener">Make a GitHub token</a>. The name and permission are filled in; under Repository access pick <b>Only select repositories</b> → <b>${REPO}</b>, then Generate token.</li>
          <li>Copy the token and paste it here.</li></ol>
        <label>GitHub token<input type="password" id="wc-token" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
        <div class="row"><button type="button" class="primary" data-wc="on">Connect</button></div><p class="subtle" data-wc-msg role="status"></p>`;

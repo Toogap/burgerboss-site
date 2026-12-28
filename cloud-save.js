@@ -1,4 +1,4 @@
-/* Cloud save: keeps BurgerBoss's saved data on the artifact itself (its private per-user store), not only in this
+/* Cloud save: keeps BurgerBoss's saved data in the cloud itself (its private per-user store), not only in this
    browser. The app still writes to its local cache (IndexedDB "schedulegenie"); this file mirrors every change to the
    artifact's database and, on start, loads the artifact's copy into the cache before the app reads it.
    Recovery copies (/data/recovery/) stay on the device. Must load before bridge.js. */
@@ -16,9 +16,9 @@
   // ---------- status label ----------
   let state = 'loading';
   const LABEL = {
-    loading: 'Loading save…', synced: 'Saved to artifact', pending: 'Saving to artifact…',
+    loading: 'Loading save…', synced: 'Saved to cloud', pending: 'Saving to cloud…',
     local: 'Saved on this device', error: 'Not synced yet — saved on this device',
-    stale: 'Newer save on artifact — reload', full: 'Artifact save is full — saved on this device'
+    stale: 'Newer save in the cloud — reload', full: 'Cloud save is full — saved on this device'
   };
   const labelEl = () => document.getElementById('save-state');
   function paint() { const el = labelEl(); if (el) { el.textContent = LABEL[state]; el.title = state === 'stale' ? 'Click to reload' : ''; el.style.cursor = state === 'stale' ? 'pointer' : ''; } }
@@ -32,7 +32,7 @@
     }
     const app = document.getElementById('app');
     if (app) new MutationObserver(() => {
-      for (const s of app.querySelectorAll('.status-line span')) if (s.textContent === '✓ Saved locally') s.textContent = state === 'local' || state === 'error' || state === 'full' ? '✓ Saved on this device' : '✓ Saved to artifact';
+      for (const s of app.querySelectorAll('.status-line span')) if (s.textContent === '✓ Saved locally') s.textContent = state === 'local' || state === 'error' || state === 'full' ? '✓ Saved on this device' : '✓ Saved to cloud';
     }).observe(app, { childList: true, subtree: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watchLabels); else watchLabels();
@@ -142,7 +142,7 @@
     const worker = async () => {
       while (i < need.length) {
         const h = need[i++], s = await withRetry(() => chunkRef(h).get());
-        if (!s.exists) throw Error('A piece of the saved data is missing on the artifact.');
+        if (!s.exists) throw Error('A piece of the saved data is missing in the cloud.');
         const u = unb64(s.data().d);
         if (await hash(u) !== h) throw Error('A piece of the saved data did not check out.');
         got.set(h, u);
@@ -153,7 +153,7 @@
     for (const [k, f] of Object.entries(m.files || {})) {
       const u = new Uint8Array(f.size); let at = 0;
       for (const h of f.chunks) { const c = got.get(h); u.set(c, at); at += c.length; }
-      if (at !== f.size) throw Error('The saved data on the artifact is incomplete.');
+      if (at !== f.size) throw Error('The saved data in the cloud is incomplete.');
       out.set(k, u);
     }
     return out;
@@ -209,7 +209,7 @@
     if (!(await connect())) { setState('local'); return; }
     manifest = await readManifest();
     const local = await readLocal();
-    if (!manifest) {                                   // first run: move this device's data to the artifact
+    if (!manifest) {                                   // first run: move this device's data to the cloud
       live = true;
       if ([...local.keys()].some(syncable)) { release(); await push(); } else setState('synced');
       return;

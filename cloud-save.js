@@ -161,7 +161,7 @@
 
   // ---------- push ----------
   let pushing = false, again = false, timer = null, retryAt = 0;
-  function schedulePush(delay = 1500) {
+  function schedulePush(delay = 8000) {
     if (!live || blocked) return;
     clearTimeout(timer); timer = setTimeout(push, delay);
   }
@@ -183,6 +183,7 @@
         const old = chunkSet(manifest); manifest = next; await setBaseRev(next.rev);
         const keep = chunkSet(next);
         for (const h of old) if (!keep.has(h)) await chunkRef(h).delete().catch(() => {});
+        if (again) await new Promise(r => setTimeout(r, 15000));
       } while (again);
       retryAt = 0; setState('synced');
     } catch (e) {

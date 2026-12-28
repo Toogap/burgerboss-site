@@ -107,11 +107,80 @@ async function feedDocs() {
   const docs = [];
   if (!token()) return docs;
   try { const f = await readFile('feeds/actuals.json'); if (f) docs.push(snap('actuals', JSON.parse(f.text))); } catch {}
+  // This week's and later labor guides, shaped like the claude.ai feed documents (hours-feed.js imports new ones).
+  try {
+    const r = await gh('feeds/hours');
+    const list = r.ok ? await r.json() : [];
+    const from = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    for (const x of list) {
+      const m = /Week_Ending_(\d{4}-\d{2}-\d{2})\.xlsx$/.exec(x.name || '');
+      if (!m || m[1] < from) continue;
+      const rr = await gh(x.path, { raw: true });
+      if (!rr.ok) continue;
+      const u = new Uint8Array(await rr.arrayBuffer());
+      let bin = ''; for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+      docs.push(snap('hours-' + m[1], { weekEnding: m[1], file: x.name, b64: btoa(bin), fetchedAt: x.sha }));
+    }
+  } catch {}
   return docs;
+}
+// ---------- the cloud save as one file ----------
+// cloud-save.js writes the save as many chunk documents plus a manifest. On GitHub each write is a commit, and GitHub
+// limits how many it takes an hour, so here the chunks are held back and written together with the manifest as one
+// gzipped file: one commit per save.
+const SAVE_RE = /^data\/users\/[^/]+\/burgerboss(\/chunks\/([0-9a-f]+))?$/;
+const SAVE_FILE = 'db/burgerboss-save.json.gz';
+let bundle = null, bundleSha = null, pending = new Map(), lastWrite = null;
+async function gz(text) { return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); }
+async function gunzip(u) { return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+const u8b64 = u => { let o = ''; for (let i = 0; i < u.length; i += 32768) o += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(o); };
+async function loadBundle() {
+  const r = await gh(SAVE_FILE);
+  if (r.status === 404) { bundle = { manifest: null, chunks: {} }; bundleSha = null; return bundle; }
+  if (!r.ok) throw err(r.status >= 500 ? 'unavailable' : 'failed', `GitHub answered ${r.status}.`);
+  const j = await r.json();
+  if (lastWrite && j.sha === lastWrite.prevSha) { bundle = lastWrite.bundle; bundleSha = lastWrite.sha; return bundle; }  // GitHub hasn't caught up with our own save yet
+  const raw = await gh(SAVE_FILE, { raw: true });
+  if (!raw.ok) throw err('unavailable', `GitHub answered ${raw.status}.`);
+  bundle = JSON.parse(await gunzip(new Uint8Array(await raw.arrayBuffer())));
+  bundleSha = j.sha;
+  return bundle;
+}
+async function saveBundle(manifest) {
+  const chunks = {};
+  for (const f of Object.values(manifest?.files || {})) for (const h of f.chunks) {
+    const c = pending.get(h) || bundle?.chunks?.[h];
+    if (!c) throw err('failed', 'A piece of the save was missing; it will be sent again.');
+    chunks[h] = c;
+  }
+  const next = { manifest, chunks };
+  const body = { message: 'BurgerBoss save', content: u8b64(await gz(JSON.stringify(next))), branch: BRANCH, ...(bundleSha ? { sha: bundleSha } : {}) };
+  const r = await gh(SAVE_FILE, { method: 'PUT', body: JSON.stringify(body) });
+  if (r.status === 409 || r.status === 422) throw err('unavailable', 'The cloud save changed meanwhile.');
+  if (r.status === 413) throw err('quota_exceeded', 'The save is too large for GitHub.');
+  if (!r.ok) throw err('unavailable', `GitHub answered ${r.status}.`);
+  const sha = (await r.json()).content?.sha;
+  lastWrite = { prevSha: bundleSha, sha, bundle: next };
+  bundle = next; bundleSha = sha; pending = new Map();
+}
+function saveRef(p, m) {
+  const h = m[2];
+  return {
+    id: h || 'burgerboss', path: p,
+    collection: name => collRef(`${p}/${name}`),
+    async get() {
+      if (h) { const d = pending.get(h) || (bundle || await loadBundle()).chunks[h]; return snap(h, d || null); }
+      return snap('burgerboss', (await loadBundle()).manifest);
+    },
+    async set(data) { if (h) pending.set(h, data); else await saveBundle(data); },
+    async update(data) { await this.set({ ...((await this.get()).data() || {}), ...data }); },
+    async delete() { if (h) pending.delete(h); }
+  };
 }
 const filePath = p => 'db/' + p.replace(/^\/+|\/+$/g, '') + '.json';
 function docRef(path) {
-  const p = path.replace(/^\/+|\/+$/g, ''), id = p.split('/').pop();
+  const p = path.replace(/^\/+|\/+$/g, ''), id = p.split('/').pop(), sm = SAVE_RE.exec(p);
+  if (sm) return saveRef(p, sm);
   return {
     id, path: p,
     collection: name => collRef(`${p}/${name}`),

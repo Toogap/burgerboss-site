@@ -177,7 +177,7 @@ function bhHome() {
     `<button type="button" class="bh-l ${KINDS[n % KINDS.length]}" data-bh-site="${i}" title="${esc(l.url)}"><span class="nm">${iconOk(l.icon) ? `<img class="fav" src="${l.icon}" alt="">` : ''}<span>${esc(l.name)}</span></span>${EXT}</button>`);
   web.push(`<button type="button" class="bh-l empty" data-bh-all>View all ${all.length} websites</button>`);
   const nav = l => `<button type="button" class="bh-l ${l.kind}" ${l.cogs ? `data-action="topping" data-id="${cogsIndex()}"` : `data-bh-go="${l.go}"`}><span>${esc(l.label)}</span>${l.cogs ? '<small>Coming soon</small>' : ''}</button>`;
-  $('#app').innerHTML = `<div class="bh"><img class="bh-logo" src="assets/burgerboss-logo.png" alt="BurgerBoss" width="943" height="118">
+  $('#app').innerHTML = `<div class="bh">${searchBox()}
     <div class="bh-grid">
       ${burger('Websites', web)}
       ${burger('Tools', TOOLS.map(nav))}
@@ -185,6 +185,7 @@ function bhHome() {
     </div></div>`;
   document.body.classList.remove('home-page');   // that class locks the page to one screen for the 3D burger
   paintSites($('#app'));
+  wireSearch($('#app .bh-search'));
 }
 
 // ---------- Website colors ----------
@@ -332,6 +333,102 @@ function allSites(startEditing) {
   document.body.appendChild(d); draw();
   d.showModal();
   d.querySelector(editing ? '.bh-row input' : '.bh-q')?.focus();
+}
+
+// ---------- Google search ----------
+// Takes the logo's place. Typing asks Google for suggestions (JSONP, since Google sends no CORS headers);
+// Enter or a suggestion opens the Google results in a new tab, like the website buttons.
+// Where Google's script is blocked (the claude.ai version), it suggests from recent searches instead.
+const scss = document.createElement('style');
+scss.textContent = `
+.bh-search{position:relative;width:min(620px,100%);margin:6px auto 44px;font-family:Archivo,system-ui,sans-serif}
+.bh-search form{display:flex;align-items:center;gap:10px;height:54px;padding:0 8px 0 18px;border:1.5px solid var(--ink);border-radius:27px;background:#fff;box-shadow:0 0 0 .5px var(--ink),0 0 10px rgba(33,26,22,.18)}
+.bh-search.open form{border-radius:27px 27px 0 0;border-bottom-color:var(--line)}
+.bh-search form:focus-within{box-shadow:0 0 0 .5px var(--ink),0 0 16px rgba(33,26,22,.28)}
+.bh-search svg{flex:none;width:20px;height:20px;color:var(--mute)}
+.bh-search input{flex:1;min-width:0;height:100%;border:0!important;outline:0!important;background:none!important;box-shadow:none!important;padding:0!important;font:500 17px/1.2 Archivo,system-ui,sans-serif!important;color:var(--ink)!important}
+.bh-search input::-webkit-search-cancel-button{cursor:pointer}
+.bh-search .go{flex:none;height:40px;padding:0 18px!important;border:0!important;border-radius:20px!important;background:var(--red)!important;color:#fff!important;font:600 15px/1 Archivo,system-ui,sans-serif!important;cursor:pointer;text-transform:none!important;letter-spacing:normal!important;min-height:0!important;box-shadow:none!important}
+.bh-search .go:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.bh-search ul{position:absolute;z-index:20;left:0;right:0;top:100%;margin:0;padding:6px 0 10px;list-style:none;background:#fff;border:1.5px solid var(--ink);border-top:0;border-radius:0 0 27px 27px;box-shadow:0 10px 18px rgba(33,26,22,.14)}
+.bh-search li{display:flex;align-items:center;gap:12px;padding:9px 20px;font:500 16px/1.3 Archivo,system-ui,sans-serif;cursor:pointer;color:var(--ink)}
+.bh-search li svg{width:16px;height:16px}
+.bh-search li b{font-weight:700}
+.bh-search li[aria-selected=true],.bh-search li:hover{background:#F4EFEB}
+.bh-search .src{padding:4px 20px 0;font-size:12px;color:var(--mute)}
+html.bb-dark #app .bh-search form,html.bb-dark #app .bh-search ul{background:#1d1a18;border-color:#e9e2dc;box-shadow:0 0 0 .5px #e9e2dc}
+html.bb-dark #app .bh-search input,html.bb-dark #app .bh-search li{color:#f3eee9!important}
+html.bb-dark #app .bh-search li[aria-selected=true],html.bb-dark #app .bh-search li:hover{background:#2c2724}
+`;
+document.head.appendChild(scss);
+const MAG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg>';
+const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+function searchBox() {
+  return `<div class="bh-search" role="search"><form autocomplete="off">${MAG}<input type="search" id="bh-google" name="q" placeholder="Search Google" aria-label="Search Google" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="bh-sug" spellcheck="false" enterkeyhint="search"><button type="submit" class="go">Search</button></form><ul id="bh-sug" role="listbox" hidden></ul></div>`;
+}
+const RECENT_KEY = 'bb-recent-searches';
+const recent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch { return []; } };
+const remember = q => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([q, ...recent().filter(x => x.toLowerCase() !== q.toLowerCase())].slice(0, 12))); } catch {} };
+let googleOk = true;
+function googleSuggest(q) {
+  return new Promise(res => {
+    if (!googleOk) return res(null);
+    const cb = 'bhSug' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), s = document.createElement('script');
+    const done = v => { clearTimeout(t); delete window[cb]; s.remove(); res(v); };
+    const t = setTimeout(() => done(null), 3000);
+    window[cb] = d => done(Array.isArray(d?.[1]) ? d[1].filter(x => typeof x === 'string').slice(0, 8) : []);
+    s.onerror = () => { googleOk = false; done(null); };
+    s.src = 'https://suggestqueries.google.com/complete/search?client=firefox&hl=en&q=' + encodeURIComponent(q) + '&callback=' + cb;
+    document.head.appendChild(s);
+  });
+}
+function openGoogle(q) {
+  q = String(q || '').trim(); if (!q) return;
+  remember(q);
+  const url = 'https://www.google.com/search?q=' + encodeURIComponent(q);
+  let w = null; try { w = window.open(url, '_blank', 'noopener'); } catch {}
+  if (!w) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+}
+function wireSearch(box) {
+  if (!box) return;
+  const input = box.querySelector('input'), list = box.querySelector('ul');
+  let items = [], sel = -1, seq = 0, typed = '', timer = 0;
+  const close = () => { items = []; sel = -1; list.hidden = true; list.innerHTML = ''; box.classList.remove('open'); input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+  const show = (arr, fromRecent) => {
+    items = arr; sel = -1;
+    if (!arr.length) return close();
+    const low = typed.toLowerCase();
+    list.innerHTML = arr.map((t, i) => {
+      const k = t.toLowerCase().startsWith(low) && low ? `${esc(t.slice(0, low.length))}<b>${esc(t.slice(low.length))}</b>` : esc(t);
+      return `<li role="option" id="bh-sug-${i}" data-i="${i}" aria-selected="false">${fromRecent ? CLOCK : MAG}<span>${k}</span></li>`;
+    }).join('') + (fromRecent && !googleOk && typed ? '<div class="src">Recent searches</div>' : '');
+    list.hidden = false; box.classList.add('open'); input.setAttribute('aria-expanded', 'true');
+  };
+  const pick = i => {
+    sel = i;
+    list.querySelectorAll('li').forEach((li, n) => li.setAttribute('aria-selected', n === i ? 'true' : 'false'));
+    if (i >= 0) { input.value = items[i]; input.setAttribute('aria-activedescendant', 'bh-sug-' + i); } else { input.value = typed; input.removeAttribute('aria-activedescendant'); }
+  };
+  const fromRecent = q => recent().filter(x => !q || x.toLowerCase().includes(q.toLowerCase())).slice(0, 8);
+  const update = async () => {
+    const q = typed.trim(), my = ++seq;
+    if (!q) return show(fromRecent(''), true);
+    const g = await googleSuggest(q);
+    if (my !== seq || document.activeElement !== input) return;
+    if (g) show(g.filter(x => x.toLowerCase() !== q.toLowerCase() || g.length === 1), false); else show(fromRecent(q), true);
+  };
+  input.addEventListener('input', () => { typed = input.value; clearTimeout(timer); timer = setTimeout(update, 120); });
+  input.addEventListener('focus', () => { typed = input.value; update(); });
+  input.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); pick(sel + 1 >= items.length ? -1 : sel + 1); }
+    else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); pick(sel - 1 < -1 ? items.length - 1 : sel - 1); }
+    else if (e.key === 'Escape') { if (items.length) { e.preventDefault(); pick(-1); close(); } }
+  });
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) close(); }, 150));
+  list.addEventListener('pointerdown', e => e.preventDefault());
+  list.addEventListener('click', e => { const li = e.target.closest('li'); if (!li) return; const t = items[+li.dataset.i]; input.value = t; close(); openGoogle(t); });
+  box.querySelector('form').addEventListener('submit', e => { e.preventDefault(); e.stopPropagation(); const q = input.value; close(); openGoogle(q); });
 }
 
 // ---------- Wiring ----------

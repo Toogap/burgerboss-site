@@ -186,7 +186,42 @@ function bhHome() {
   document.body.classList.remove('home-page');   // that class locks the page to one screen for the 3D burger
   paintSites($('#app'));
   wireSearch($('#app .bh-search'));
+  placeBread();
 }
+
+// ---------- Bread order button ----------
+// Sits in the bottom-left corner when the space beside the columns is wide enough, otherwise under the search bar.
+const BREAD_URL = 'https://bread2.fiveguys.com/login.php';
+const bcss = document.createElement('style');
+bcss.textContent = `
+.bh-bread{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:620px;height:96px;margin:-14px auto 40px;padding:0 20px;background:#ED1C24;color:#fff!important;text-decoration:none!important;font:400 34px/1 Anton,Impact,'Arial Narrow',sans-serif;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 18px rgba(33,26,22,.22);transition:background-color .16s ease}
+.bh-bread:hover{background:#C8102E}
+.bh-bread:focus-visible{outline:3px solid #211A16;outline-offset:3px}
+.bh-bread.corner{position:fixed;z-index:15;bottom:20px;margin:0;height:150px}
+body:not(:has(#app .bh)) .bh-bread{display:none}
+@media print{.bh-bread{display:none}}
+`;
+document.head.appendChild(bcss);
+let bread = null;
+function placeBread() {
+  const grid = $('#app .bh-grid'); if (!grid) return;
+  if (!bread) {
+    bread = document.createElement('a');
+    bread.className = 'bh-bread'; bread.href = BREAD_URL; bread.target = '_blank'; bread.rel = 'noopener'; bread.textContent = 'Bread Order Here';
+  }
+  let left = 0;                                              // right edge of whatever is docked on the left (the sidebar)
+  for (const el of document.elementsFromPoint(30, innerHeight / 2)) {
+    if (el === bread || el.closest('#app') || el === document.body || el === document.documentElement) continue;
+    const b = el.getBoundingClientRect(); if (b.width < innerWidth / 2) left = Math.max(left, b.right);
+  }
+  const x = left + 20, w = Math.min(330, grid.getBoundingClientRect().left - 20 - x), corner = w >= 220 && innerWidth > 860;
+  bread.classList.toggle('corner', corner);
+  bread.style.left = corner ? x + 'px' : ''; bread.style.width = corner ? w + 'px' : ''; bread.style.fontSize = corner ? Math.min(40, w / 7.6) + 'px' : '';
+  if (corner) { if (bread.parentNode !== document.body) document.body.appendChild(bread); }
+  else if (bread.nextElementSibling !== grid) grid.before(bread);
+}
+addEventListener('resize', () => placeBread());
+document.addEventListener('transitionend', e => { if (e.target !== bread && !e.target.closest?.('#app')) placeBread(); });
 
 // ---------- Website colors ----------
 // Each website bubble takes its site's own color, read from the site's icon, darkened enough to show on white.

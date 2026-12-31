@@ -194,11 +194,18 @@ function bhHome() {
 const BREAD_URL = 'https://bread2.fiveguys.com/login.php';
 const bcss = document.createElement('style');
 bcss.textContent = `
-.bh-bread{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;max-width:620px;height:96px;margin:-14px auto 40px;padding:0 20px;background:#ED1C24;color:#fff!important;text-decoration:none!important;font:400 34px/1 Anton,Impact,'Arial Narrow',sans-serif;letter-spacing:.02em;white-space:nowrap;box-shadow:0 6px 18px rgba(33,26,22,.22);transition:background-color .16s ease}
-.bh-bread:hover{background:#C8102E}
-.bh-bread:focus-visible{outline:3px solid #211A16;outline-offset:3px}
-.bh-bread.corner{position:fixed;z-index:15;bottom:20px;margin:0;height:150px}
+.bh-bread{--bs:200px;box-sizing:border-box;position:relative;display:block;width:var(--bs);height:var(--bs);margin:-4px auto 40px;padding:calc(var(--bs)*.075);border-radius:50%;background:linear-gradient(150deg,#ffffff 0%,#c9cdd2 30%,#6f757c 52%,#e9ecef 70%,#8b9096 100%);box-shadow:0 10px 22px rgba(33,26,22,.30),inset 0 1px 1px #fff,inset 0 -2px 3px rgba(0,0,0,.35);color:#fff!important;text-decoration:none!important;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bh-bread-face{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 28%,#ff6b6b 0%,#ee1d25 42%,#b20e16 78%,#7e080d 100%);box-shadow:0 0 0 2px rgba(60,0,0,.55),inset 0 -8px 16px rgba(60,0,0,.45),inset 0 4px 8px rgba(255,255,255,.30);font:400 calc(var(--bs)*.165)/.98 Anton,Impact,'Arial Narrow',sans-serif;letter-spacing:.02em;text-transform:uppercase;text-shadow:0 2px 0 rgba(90,0,0,.55),0 3px 6px rgba(0,0,0,.30);transition:transform .12s ease,filter .12s ease}
+.bh-bread-face::before{content:'';position:absolute;left:11%;right:11%;top:3%;height:47%;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:linear-gradient(rgba(255,255,255,.60),rgba(255,255,255,.08));pointer-events:none}
+.bh-bread-face span{position:relative}
+.bh-bread-hand{position:absolute;right:-2%;bottom:-4%;width:36%;height:auto;transform:rotate(-24deg);filter:drop-shadow(1px 3px 2px rgba(0,0,0,.35));pointer-events:none;transition:transform .12s ease}
+.bh-bread:hover .bh-bread-face{filter:brightness(1.08)}
+.bh-bread:hover .bh-bread-hand{transform:rotate(-24deg) translate(-4%,-6%)}
+.bh-bread:active .bh-bread-face{transform:scale(.96);filter:brightness(.92)}
+.bh-bread:focus-visible{outline:3px solid #211A16;outline-offset:4px}
+.bh-bread.corner{position:fixed;z-index:15;bottom:20px;margin:0}
 body:not(:has(#app .bh)) .bh-bread{display:none}
+@media (prefers-reduced-motion:reduce){.bh-bread-face,.bh-bread-hand{transition:none}}
 @media print{.bh-bread{display:none}}
 `;
 document.head.appendChild(bcss);
@@ -207,7 +214,9 @@ function placeBread() {
   const grid = $('#app .bh-grid'); if (!grid) return;
   if (!bread) {
     bread = document.createElement('a');
-    bread.className = 'bh-bread'; bread.href = BREAD_URL; bread.target = '_blank'; bread.rel = 'noopener'; bread.textContent = 'Bread Order Here';
+    bread.className = 'bh-bread'; bread.href = BREAD_URL; bread.target = '_blank'; bread.rel = 'noopener'; bread.setAttribute('aria-label', 'Bread Order Here');
+    bread.innerHTML = '<span class="bh-bread-face" aria-hidden="true"><span>Bread</span><span>Order</span><span>Here</span></span>'
+      + '<svg class="bh-bread-hand" viewBox="-1 -1 19 20" aria-hidden="true" shape-rendering="crispEdges"><path d="M5 1L6 0L7 0L8 1L8 6L9 5L10 5L11 6L11 7L12 6L13 6L14 7L14 8L15 8L16 9L16 13L15 15L14 17L7 17L6 15L4 13L2 11L2 10L3 9L4 9L5 10Z" fill="#fff" stroke="#111" stroke-width="1" stroke-linejoin="miter"/><path d="M8 6V9M11 7V9M14 8V10" stroke="#111" stroke-width="1"/></svg>';
   }
   let left = 0;                                              // right edge of whatever is docked on the left (the sidebar)
   for (const el of document.elementsFromPoint(30, innerHeight / 2)) {
@@ -216,7 +225,8 @@ function placeBread() {
   }
   const x = left + 20, w = Math.min(330, grid.getBoundingClientRect().left - 20 - x), corner = w >= 220 && innerWidth > 860;
   bread.classList.toggle('corner', corner);
-  bread.style.left = corner ? x + 'px' : ''; bread.style.width = corner ? w + 'px' : ''; bread.style.fontSize = corner ? Math.min(40, w / 7.6) + 'px' : '';
+  const size = Math.min(230, w);
+  bread.style.left = corner ? x + (w - size) / 2 + 'px' : ''; bread.style.setProperty('--bs', corner ? size + 'px' : '200px');
   if (corner) { if (bread.parentNode !== document.body) document.body.appendChild(bread); }
   else if (bread.nextElementSibling !== grid) grid.before(bread);
 }
